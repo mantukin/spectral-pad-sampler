@@ -1,0 +1,30 @@
+[package]
+name = "pad-sampler-vst"
+version = "3.0.0"
+edition = "2021"
+authors = ["you"]
+description = "A VST3 Pad Sampler Plugin"
+
+[lib]
+name = "pad_sampler_vst"
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", features = ["assert_process_allocs"] }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+rustfft = "6.2.0"
+symphonia = { version = "0.5.4", features = ["all"] }
+hound = "3.5.1"
+rand = "0.8"
+rfd = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.24", default-features = false, features = ["webp"] }
+egui_extras = { version = "0.31.1", features = ["svg"] }
+beat-this = { git = "https://github.com/danigb/beat-this-rs.git" }
+ssstretch = { path = "../ssstretch" }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+opt-level = 3

@@ -1,0 +1,17 @@
+# Dependency directories
+node_modules/
+target/
+
+# Tauri specific ignores
+pad-sampler-app/src-tauri/gen/schemas/
+
+# Local/private directories and scratchpads
+.gemqol/
+scratch/
+releases/
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini

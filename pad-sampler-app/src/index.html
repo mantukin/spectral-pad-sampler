@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spectral Pad Maker & Sampler</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="main.js" defer></script>
+  </head>
+
+  <body>
+    <div class="app-container">
+      <!-- Header bar -->
+      <header class="header-bar">
+        <div class="logo-area">
+          <span class="logo-text">SPECTRAL PAD SAMPLER</span>
+          <div class="logo-sub-row">
+            <span class="logo-subtext">v3.0 (Grunge Edition)</span>
+            <div class="header-status-block">
+              <div id="generate-led" class="led led-grey"></div>
+              <span id="generate-status" class="status-text text-muted">Select file to start</span>
+            </div>
+          </div>
+        </div>
+        <div class="status-area">
+          <div class="status-item">
+            <span class="status-label">MIDI:</span>
+            <div id="midi-led" class="led led-grey"></div>
+            <span id="midi-status" class="status-val">Scanning...</span>
+          </div>
+          <div class="status-item">
+            <span class="status-label">Voices:</span>
+            <span id="voice-count" class="status-val text-cyan">0</span>
+          </div>
+        </div>
+        <a href="https://github.com/mantukin/spectral-pad-sampler" target="_blank" class="dev-logo-link">
+          <div class="dev-logo-container">
+            <img src="assets/IPD_logo2.svg" alt="IPD Logo" class="dev-logo" />
+            <div class="dev-logo-shine"></div>
+          </div>
+        </a>
+      </header>
+
+      <!-- 1. Horizontal Console Panel (File, Waveform, Actions) -->
+      <section class="panel console-panel">
+        <div class="console-grid">
+          <!-- File selection -->
+          <div class="console-item file-section">
+            <div id="drop-zone" class="drop-zone compact-drop-zone">
+              <div class="drop-zone-content">
+                <svg class="file-icon" viewBox="0 0 24 24">
+                  <path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/>
+                </svg>
+                <span id="selected-file-name" class="selected-file-text">Click/Drop Source Audio</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Waveform Visualizer -->
+          <div class="console-item waveform-section">
+            <div class="waveform-container compact-waveform" id="waveform-container">
+              <canvas id="waveform-canvas" width="400" height="50"></canvas>
+              
+              <!-- Selection Shaded Overlays -->
+              <div id="waveform-inactive-start" class="waveform-inactive-overlay" style="left: 0; width: 0%;"></div>
+              <div id="waveform-inactive-end" class="waveform-inactive-overlay" style="right: 0; width: 0%;"></div>
+              
+              <!-- Selection Handles -->
+              <div id="waveform-handle-start" class="waveform-handle handle-start" style="left: 0%;">
+                <div class="handle-line"></div>
+                <div class="handle-thumb">◀</div>
+              </div>
+              <div id="waveform-handle-end" class="waveform-handle handle-end" style="left: 100%;">
+                <div class="handle-line"></div>
+                <div class="handle-thumb">▶</div>
+              </div>
+              
+
+              
+              <span id="waveform-placeholder" class="waveform-placeholder">No pad synthesized</span>
+            </div>
+          </div>
+
+          <!-- Process Actions -->
+          <div class="console-item action-section">
+            <div class="action-buttons">
+              <button id="generate-btn" class="btn btn-generate">
+                ⚡ GENERATE
+              </button>
+              <button id="export-btn" class="btn btn-export" disabled>
+                EXPORT...
+              </button>
+            </div>
+            <div class="action-status-row">
+              <button id="reverse-btn" class="btn btn-reverse">
+                ◀ REVERSE
+              </button>
+              <button id="use-raw-btn" class="btn btn-use-raw">
+                🎵 USE RAW
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Side-by-Side Synthesizer Board -->
+      <div class="synth-board">
+        <!-- Left Block: DSP Parameters (Oscillators Grid) -->
+        <section class="panel dsp-panel">
+          <div class="panel-header">
+            <span class="panel-title">SPECTRAL AVERAGE</span>
+            <div class="header-toggles">
+              <div class="toggle-group">
+                <span class="toggle-label">Mode:</span>
+                <button id="mode-mean-btn" class="toggle-btn active">MEAN</button>
+                <button id="mode-dense-btn" class="toggle-btn">RMS</button>
+              </div>
+              <div class="toggle-group">
+                <span class="toggle-label">Contrast:</span>
+                <button id="contrast-toggle-btn" class="toggle-btn active">ON</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="knobs-grid-4x2">
+            <!-- FFT Size -->
+            <div class="knob-container">
+              <label class="knob-label">FFT Size</label>
+              <div class="knob" id="knob-fft-size" data-min="0" data-max="6" data-value="3" data-step="1" data-unit="" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-fft-size">8192</span>
+            </div>
+
+            <!-- Duration -->
+            <div class="knob-container">
+              <label class="knob-label">Duration</label>
+              <div class="knob" id="knob-duration" data-min="3" data-max="45" data-value="10" data-step="1" data-unit="s" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-duration">10s</span>
+            </div>
+
+            <!-- Hop Percent -->
+            <div class="knob-container">
+              <label class="knob-label">Hop %</label>
+              <div class="knob" id="knob-hop" data-min="5" data-max="100" data-value="25" data-step="1" data-unit="%" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-hop">25%</span>
+            </div>
+
+            <!-- Contrast Threshold -->
+            <div class="knob-container">
+              <label class="knob-label">Threshold</label>
+              <div class="knob" id="knob-threshold" data-min="1" data-max="99" data-value="30" data-step="1" data-unit="%" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-threshold">30%</span>
+            </div>
+
+            <!-- Boost Exponent -->
+            <div class="knob-container">
+              <label class="knob-label">Boost Exp</label>
+              <div class="knob" id="knob-boost" data-min="0.2" data-max="2.0" data-value="1.0" data-step="0.05" data-unit="" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-boost">1.00</span>
+            </div>
+
+            <!-- Suppress Exponent -->
+            <div class="knob-container">
+              <label class="knob-label">Suppress Exp</label>
+              <div class="knob" id="knob-suppress" data-min="1.0" data-max="5.0" data-value="1.5" data-step="0.05" data-unit="" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-suppress">1.50</span>
+            </div>
+
+            <!-- Fade Duration -->
+            <div class="knob-container">
+              <label class="knob-label">Fade</label>
+              <div class="knob" id="knob-fade" data-min="0" data-max="15" data-value="0" data-step="0.5" data-unit="s" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-fade">0.0s</span>
+            </div>
+
+            <!-- Seed -->
+            <div class="knob-container">
+              <label class="knob-label">Seed</label>
+              <div class="knob" id="knob-seed" data-min="1" data-max="99" data-value="7" data-step="1" data-unit="" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-seed">7</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Block: Sampler Controls (ADSR Envelope) -->
+        <section class="panel sampler-panel">
+          <div class="panel-header">
+            <span class="panel-title">SAMPLER</span>
+            <div class="sampler-quick-settings">
+              <!-- Root Key selector -->
+              <div class="setting-item">
+                <select id="root-note-select" class="pastel-select">
+                  <option value="48">C3</option>
+                  <option value="50">D3</option>
+                  <option value="52">E3</option>
+                  <option value="53">F3</option>
+                  <option value="55">G3</option>
+                  <option value="57">A3</option>
+                  <option value="59">B3</option>
+                  <option value="60" selected>C4</option>
+                  <option value="62">D4</option>
+                  <option value="64">E4</option>
+                  <option value="65">F4</option>
+                  <option value="67">G4</option>
+                  <option value="69">A4</option>
+                  <option value="71">B4</option>
+                  <option value="72">C5</option>
+                </select>
+              </div>
+              <!-- Mono Toggle -->
+              <div class="setting-item">
+                <button id="mono-toggle-btn" class="toggle-btn">MONO</button>
+              </div>
+              <!-- Compound Loop Switch and X-Fade Selector -->
+              <div id="loop-mode-selector" class="loop-compound-control active">
+                <input type="checkbox" id="loop-checkbox" checked style="display: none;" />
+                <button id="loop-toggle-btn" class="toggle-btn active">LOOP</button>
+                <select id="loop-fade-select" class="pastel-select compact-select">
+                  <option value="0">0ms</option>
+                  <option value="10">10ms</option>
+                  <option value="25">25ms</option>
+                  <option value="50" selected>50ms</option>
+                  <option value="100">100ms</option>
+                  <option value="200">200ms</option>
+                  <option value="500">500ms</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="knobs-grid-4x2">
+            <!-- Row 1: ADSR Knobs (lavender) -->
+            <div class="knob-container">
+              <label class="knob-label">Attack</label>
+              <div class="knob" id="knob-attack" data-min="0.01" data-max="8.0" data-value="0.2" data-step="0.05" data-unit="s" data-color="lavender">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-attack">0.20s</span>
+            </div>
+
+            <div class="knob-container">
+              <label class="knob-label">Decay</label>
+              <div class="knob" id="knob-decay" data-min="0.01" data-max="8.0" data-value="1.0" data-step="0.05" data-unit="s" data-color="lavender">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-decay">1.00s</span>
+            </div>
+
+            <div class="knob-container">
+              <label class="knob-label">Sustain</label>
+              <div class="knob" id="knob-sustain" data-min="0.0" data-max="1.0" data-value="0.8" data-step="0.02" data-unit="" data-color="lavender">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-sustain">0.80</span>
+            </div>
+
+            <div class="knob-container">
+              <label class="knob-label">Release</label>
+              <div class="knob" id="knob-release" data-min="0.05" data-max="10.0" data-value="2.0" data-step="0.05" data-unit="s" data-color="lavender">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-release">2.00s</span>
+            </div>
+
+            <!-- Row 2: Filter & Volume Knobs -->
+            <!-- HPF (pastel cyan) -->
+            <div class="knob-container">
+              <label class="knob-label">HPF</label>
+              <div class="knob" id="knob-hpf" data-min="20" data-max="20000" data-value="20" data-step="1" data-unit="Hz" data-scale="log" data-color="cyan">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-hpf">20Hz</span>
+            </div>
+
+            <!-- LPF (pastel mint) -->
+            <div class="knob-container">
+              <label class="knob-label">LPF</label>
+              <div class="knob" id="knob-lpf" data-min="20" data-max="20000" data-value="20000" data-step="1" data-unit="Hz" data-scale="log" data-color="mint">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-lpf">20000Hz</span>
+            </div>
+
+            <!-- Filter Env (pastel lavender) -->
+            <div class="knob-container">
+              <label class="knob-label">Flt Env</label>
+              <div class="knob" id="knob-filter-env" data-min="0.0" data-max="1.0" data-value="0.0" data-step="0.02" data-unit="" data-color="lavender">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-filter-env">0.00</span>
+            </div>
+
+            <!-- Volume (pastel coral) -->
+            <div class="knob-container">
+              <label class="knob-label">Volume</label>
+              <div class="knob" id="knob-volume" data-min="0.0" data-max="2.0" data-value="0.8" data-step="0.02" data-unit="" data-color="coral">
+                <div class="knob-ring"></div>
+                <div class="knob-indicator"></div>
+              </div>
+              <span class="knob-value" id="val-volume">0.80</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Keyboard section -->
+      <section class="panel keyboard-panel">
+        <div class="keyboard-controls">
+          <span class="panel-title">KEYBOARD</span>
+          <div class="toggle-group" style="margin-left: auto; margin-right: 20px;">
+            <button id="pitch-resample-btn" class="toggle-btn active">RESAMPLE</button>
+            <div id="stretch-mode-selector" class="stretch-compound-control">
+              <button id="pitch-granular-btn" class="toggle-btn">STRETCH</button>
+              <div class="stretch-speed-control">
+                <span class="speed-label">SPEED:</span>
+                <input type="range" id="stretch-speed-slider" class="compact-slider" min="0" max="100" step="1" value="68" />
+                <span id="stretch-speed-val" class="speed-val">1.00x</span>
+              </div>
+              <div class="stretch-bpm-display">
+                <input type="number" id="bpm-input" class="bpm-input-field" min="20" max="300" value="120" />
+                <span class="bpm-label">BPM</span>
+              </div>
+              <div class="stretch-bpm-display" style="border-left: 1px solid #3d3d3d;">
+                <input type="number" id="grid-offset-input" class="bpm-input-field" min="-5000" max="5000" step="1" value="0" />
+                <span class="bpm-label">OFS</span>
+              </div>
+              <select id="grid-division-select" class="pastel-select compact-select" style="border-left: 1px solid #3d3d3d !important; border-radius: 0 !important; height: 100% !important; border-top: none !important; border-bottom: none !important; border-right: none !important;">
+                <option value="1">1/4</option>
+                <option value="2">1/8</option>
+                <option value="3">1/12</option>
+                <option value="4">1/16</option>
+              </select>
+              <input type="checkbox" id="snap-checkbox" style="display: none;" />
+              <button id="snap-toggle-btn" class="toggle-btn">SNAP</button>
+            </div>
+          </div>
+          <div class="octave-controls">
+            <button id="octave-down-btn" class="oct-btn">◀ Oct -</button>
+            <div class="octave-led-display">
+              <span id="octave-range-display" class="octave-text">C3 - B4</span>
+            </div>
+            <button id="octave-up-btn" class="oct-btn">Oct + ▶</button>
+          </div>
+        </div>
+        
+        <div class="keyboard-container">
+          <div class="keyboard" id="piano-keyboard">
+            <!-- White Keys -->
+            <div class="key white" data-note-offset="0"><span class="key-note">C</span><span class="key-mapping">A</span></div>
+            <div class="key white" data-note-offset="2"><span class="key-note">D</span><span class="key-mapping">S</span></div>
+            <div class="key white" data-note-offset="4"><span class="key-note">E</span><span class="key-mapping">D</span></div>
+            <div class="key white" data-note-offset="5"><span class="key-note">F</span><span class="key-mapping">F</span></div>
+            <div class="key white" data-note-offset="7"><span class="key-note">G</span><span class="key-mapping">G</span></div>
+            <div class="key white" data-note-offset="9"><span class="key-note">A</span><span class="key-mapping">H</span></div>
+            <div class="key white" data-note-offset="11"><span class="key-note">B</span><span class="key-mapping">J</span></div>
+            
+            <div class="key white" data-note-offset="12"><span class="key-note">C</span><span class="key-mapping">K</span></div>
+            <div class="key white" data-note-offset="14"><span class="key-note">D</span><span class="key-mapping">L</span></div>
+            <div class="key white" data-note-offset="16"><span class="key-note">E</span><span class="key-mapping">;</span></div>
+            <div class="key white" data-note-offset="17"><span class="key-note">F</span><span class="key-mapping"></span></div>
+            <div class="key white" data-note-offset="19"><span class="key-note">G</span><span class="key-mapping"></span></div>
+            <div class="key white" data-note-offset="21"><span class="key-note">A</span><span class="key-mapping"></span></div>
+            <div class="key white" data-note-offset="23"><span class="key-note">B</span><span class="key-mapping"></span></div>
+            <div class="key white" data-note-offset="24"><span class="key-note">C</span><span class="key-mapping"></span></div>
+
+            <!-- Black Keys (positioned absolute above white keys) -->
+            <div class="key black" data-note-offset="1" style="left: 4.8%;"><span class="key-note">C#</span><span class="key-mapping">W</span></div>
+            <div class="key black" data-note-offset="3" style="left: 11.5%;"><span class="key-note">D#</span><span class="key-mapping">E</span></div>
+            
+            <div class="key black" data-note-offset="6" style="left: 24.8%;"><span class="key-note">F#</span><span class="key-mapping">T</span></div>
+            <div class="key black" data-note-offset="8" style="left: 31.5%;"><span class="key-note">G#</span><span class="key-mapping">Y</span></div>
+            <div class="key black" data-note-offset="10" style="left: 38.2%;"><span class="key-note">A#</span><span class="key-mapping">U</span></div>
+            
+            <div class="key black" data-note-offset="13" style="left: 51.5%;"><span class="key-note">C#</span><span class="key-mapping">O</span></div>
+            <div class="key black" data-note-offset="15" style="left: 58.2%;"><span class="key-note">D#</span><span class="key-mapping">P</span></div>
+            
+            <div class="key black" data-note-offset="18" style="left: 71.5%;"><span class="key-note">F#</span><span class="key-mapping"></span></div>
+            <div class="key black" data-note-offset="20" style="left: 78.2%;"><span class="key-note">G#</span><span class="key-mapping"></span></div>
+            <div class="key black" data-note-offset="22" style="left: 84.8%;"><span class="key-note">A#</span><span class="key-mapping"></span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
